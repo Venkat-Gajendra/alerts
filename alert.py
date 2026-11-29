@@ -2,7 +2,7 @@ import requests
 from playwright.sync_api import sync_playwright
 
 URL = "https://www.pvrcinemas.com/cinemasessions/Chennai/PVR-Palazzo-The-Nexus-Vijaya-Mall/388"
-NTFY_TOPIC = "my-secret-dune3-pvr-alert"  # Your unique topic
+NTFY_TOPIC = "my-secret-dune3-pvr-alert"  # Replace with your topic
 
 def check_tickets():
     with sync_playwright() as p:
@@ -19,5 +19,15 @@ def check_tickets():
     if "dune" in text and "21" in text:
         requests.post(
             f"https://ntfy.sh/{NTFY_TOPIC}",
-            data=f"Dune 3 tickets for Dec 21 may be live at PVR Palazzo! {URL}".encode(),
-            headers={"Title": "Dune 3 Tickets Alert!",
+            data=f"Dune 3 Dec 21 tickets live at PVR Palazzo! {URL}".encode(),
+            headers={
+                "Title": "Dune 3 Tickets Alert!",
+                "Priority": "urgent",
+            },
+        )
+        print("Alert sent!")
+    else:
+        print("Not live yet.")
+
+if __name__ == "__main__":
+    check_tickets()
