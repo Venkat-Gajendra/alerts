@@ -16,7 +16,7 @@ def check_tickets():
         text = page.inner_text("body").lower()
         browser.close()
 
-    if "dune" in text and "21" in text:
+    if "dune" in text and "20" in text:
         requests.post(
             f"https://ntfy.sh/{NTFY_TOPIC}",
             data=f"Dune 3 Dec 21 tickets live at PVR Palazzo! {URL}".encode(),
