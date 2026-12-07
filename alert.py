@@ -15,9 +15,9 @@ NTFY_TOPIC = os.getenv("NTFY_TOPIC")
 STATE_FILE = Path("pvr_alert_state.json")
 
 TARGET_DATE_PATTERNS = [
-    r"21\s*dec",
-    r"dec(?:ember)?\s*21",
-    r"21[-/]\s*12",
+    r"20\s*dec",
+    r"dec(?:ember)?\s*20",
+    r"20[-/]\s*12",
 ]
 
 def already_alerted():
