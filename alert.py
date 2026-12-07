@@ -11,7 +11,7 @@ URL = (
     "Chennai/PVR-Palazzo-The-Nexus-Vijaya-Mall/388"
 )
 
-NTFY_TOPIC = os.getenv("NTFY_TOPIC")
+NTFY_TOPIC = "my-secret-dune3-pvr-alert"
 STATE_FILE = Path("pvr_alert_state.json")
 
 TARGET_DATE_PATTERNS = [
