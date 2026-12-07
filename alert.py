@@ -1,108 +1,51 @@
 
-import os
-import re
-import json
-import requests
-from pathlib import Path
 from playwright.sync_api import sync_playwright
+from pathlib import Path
 
-URL = (
-    "https://www.pvrcinemas.com/cinemasessions/"
-    "Chennai/PVR-Palazzo-The-Nexus-Vijaya-Mall/388"
-)
+URL = "https://www.pvrcinemas.com/cinemasessions/Chennai/PVR-Palazzo-The-Nexus-Vijaya-Mall/388"
 
-NTFY_TOPIC = "my-secret-dune3-pvr-alert"
-STATE_FILE = Path("pvr_alert_state.json")
+def debug_pvr():
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True)
+        page = browser.new_page()
 
-TARGET_DATE_PATTERNS = [
-    r"20\s*dec",
-    r"dec(?:ember)?\s*20",
-    r"20[-/]\s*12",
-]
+        responses = []
 
-def already_alerted():
-    if not STATE_FILE.exists():
-        return False
-    try:
-        return json.loads(STATE_FILE.read_text()).get(
-            "alerted", False
-        )
-    except (ValueError, OSError):
-        return False
+        page.on("response", lambda r: responses.append({
+            "status": r.status,
+            "url": r.url
+        }) if any(x in r.url.lower() for x in
+                  ["api", "session", "movie", "cinema"]) else None)
 
-def mark_alerted():
-    STATE_FILE.write_text(json.dumps({"alerted": True}))
-
-def check_tickets():
-    if not NTFY_TOPIC:
-        raise RuntimeError("Set the NTFY_TOPIC environment variable")
-
-    if already_alerted():
-        print("Alert already sent. Stopping.")
-        return
-
-    try:
-        with sync_playwright() as p:
-            browser = p.chromium.launch(headless=True)
-            page = browser.new_page()
-
-            page.goto(
-                URL,
-                wait_until="domcontentloaded",
-                timeout=60000
-            )
-
-            page.locator("body").wait_for()
-            page.wait_for_timeout(10000)
-
-            text = page.locator("body").inner_text().lower()
-
-            # Save page text for troubleshooting.
-            Path("pvr_page_debug.txt").write_text(
-                text, encoding="utf-8"
-            )
-
-            browser.close()
-
-        has_movie = (
-            "dune" in text
-            or "dune: part three" in text
+        response = page.goto(
+            URL,
+            wait_until="domcontentloaded",
+            timeout=60000
         )
 
-        has_date = any(
-            re.search(pattern, text)
-            for pattern in TARGET_DATE_PATTERNS
-        )
+        page.wait_for_timeout(15000)
 
-        # Basic booking-action heuristic.
-        has_booking_action = any(
-            word in text
-            for word in ["book tickets", "book now", "select seats"]
-        )
+        print("HTTP STATUS:", response.status if response else None)
+        print("PAGE TITLE:", page.title())
+        print("FINAL URL:", page.url)
 
-        if has_movie and has_date and has_booking_action:
-            response = requests.post(
-                f"https://ntfy.sh/{NTFY_TOPIC}",
-                data=f"Dune tickets may be available for Dec 21. Verify here: {URL}",
-                headers={
-                    "Title": "PVR Palazzo Ticket Check",
-                    "Priority": "urgent",
-                },
-                timeout=20
-            )
+        text = page.locator("body").inner_text()
 
-            response.raise_for_status()
-            mark_alerted()
-            print("Alert sent!")
+        print("\n--- PAGE TEXT (FIRST 5000 CHARS) ---")
+        print(text[:5000])
 
-        else:
-            print(
-                f"Not confirmed: movie={has_movie}, "
-                f"date={has_date}, booking={has_booking_action}"
-            )
+        print("\n--- MATCHES ---")
+        for word in ["dune", "part three", "december", "21", "book"]:
+            print(word, ":", word in text.lower())
 
-    except Exception as e:
-        print(f"Check failed: {e}")
+        print("\n--- API / NETWORK RESPONSES ---")
+        for item in responses:
+            print(item)
+
+        page.screenshot(path="pvr_debug.png", full_page=True)
+        Path("pvr_debug.txt").write_text(text, encoding="utf-8")
+
+        browser.close()
 
 if __name__ == "__main__":
-    check_tickets()
+    debug_pvr()
